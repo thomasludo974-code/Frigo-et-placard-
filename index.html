@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mon Frigo & Placard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+
+  <!-- ===== STYLES ===== -->
+
+  <style>
+    /* ── Variables ── */
+    :root {
+      --bg:        #0e1117;
+      --surface:   #161b26;
+      --border:    #252d3d;
+      --muted:     #3a4358;
+      --text:      #e8ecf4;
+      --text-dim:  #7b87a0;
+      --accent:    #5b8af0;
+      --accent-glow: rgba(91,138,240,.25);
+
+      --ok:        #1b2a1e;
+      --ok-border: #2d5c35;
+      --ok-text:   #6fcf84;
+
+      --warn:      #2c2010;
+      --warn-border:#8c5a10;
+      --warn-text: #f5a623;
+
+      --danger:    #2a1215;
+      --danger-border:#7a2228;
+      --danger-text:#f76d7a;
+
+      /* Couleur pour le tag "lieu" (frigo / placard) */
+      --loc-fridge: rgba(91,138,240,.12);
+      --loc-fridge-border: rgba(91,138,240,.35);
+      --loc-pantry: rgba(255,184,92,.1);
+      --loc-pantry-border: rgba(255,184,92,.35);
+      --loc-pantry-text: #ffb85c;
+
+      --radius:    12px;
+      --radius-sm: 8px;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+    }
+
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-head);
+      min-height: 100vh;
+      padding: 0 0 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #131827 0%, var(--bg) 100%);
+    }
+    header .icon { font-size: 2rem; }
+    header h1 {
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -.02em;
+    }
+    header h1 span { color: var(--accent); }
+    #item-count {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: .75rem;
+      color: var(--text-dim);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 99px;
+    }
+
+    /* ── Main layout ── */
+    main { max-width: 780px; margin: 0 auto; padding: 0 16px; }
+
+    /* ── Add-product form ── */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin: 24px 0 28px;
+    }
+    .form-card h2 {
+      font-size: .85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .form-grid input,
+    .form-grid select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: .85rem;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .form-grid input:focus,
+    .form-grid select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .form-grid select option { background: var(--surface); }
+
+    /* span-full for button row */
+    .form-actions { grid-column: 1 / -1; }
+
+    button.btn-add {
+      width: 100%;
+      padding: 11px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-head);
+      font-weight: 600;
+      font-size: .9rem;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    button.btn-add:hover { opacity: .88; transform: translateY(-1px); }
+    button.btn-add:active { transform: translateY(0); opacity: 1; }
+
+    /* ── Filters bar ── */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+      align-items: center;
+    }
+    .filters label {
+      font-size: .75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      border-radius: 99px;
+      padding: 5px 14px;
+      font-family: var(--font-head);
+      font-size: .78rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .filter-btn:hover,
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* ── Product list ── */
+    #product-list { display: flex; flex-direction: column; gap: 10px; }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-dim);
+    }
+    .empty-state .emoji { font-size: 3.5rem; margin-bottom: 12px; }
+    .empty-state p { font-size: .95rem; }
+
+    /* ── Product card ── */
+    .product-card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: transform .15s, box-shadow .15s;
+      animation: slideIn .2s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .product-card:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,0,0,.35); }
+
+    /* State variants */
+    .product-card.expired  { background: var(--danger); border-color: var(--danger-border); }
+    .product-card.soon     { background: var(--warn);   border-color: var(--warn-border); }
+    .product-card.ok       { background: var(--ok);     border-color: var(--ok-border); }
+
+    .product-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+    .product-name {
+      font-weight: 600;
+      font-size: 1rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .product-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: .7rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .tag.category { background: rgba(91,138,240,.1); color: var(--accent); border-color: rgba(91,138,240,.3); }
+
+    .exp-badge {
+      font-family: var(--font-mono);
+      font-size: .7rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+    .expired  .exp-badge { background: rgba(247,109,122,.15); color: var(--danger-text); border: 1px solid var(--danger-border); }
+    .soon     .exp-badge { background: rgba(245,166,35,.12); color: var(--warn-text);   border: 1px solid var(--warn-border); }
+    .ok       .exp-badge { background: rgba(111,207,132,.1); color: var(--ok-text);     border: 1px solid var(--ok-border); }
+    .product-card:not(.expired):not(.soon):not(.ok) .exp-badge {
+      background: var(--bg); color: var(--text-dim); border: 1px solid var(--border);
+    }
+
+    /* Status label */
+    .status-label {
+      font-size: .65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .expired  .status-label { color: var(--danger-text); }
+    .soon     .status-label { color: var(--warn-text); }
+    .ok       .status-label { color: var(--ok-text); }
+
+    /* Controls */
+    .product-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .qty-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .qty-btn {
+      width: 30px; height: 30px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s, border-color .15s;
+      flex-shrink: 0;
+    }
+    .qty-btn:hover { background: var(--muted); border-color: var(--accent); }
+
+    .qty-value {
+      font-family: var(--font-mono);
+      font-size: .95rem;
+      min-width: 28px;
+      text-align: center;
+    }
+
+    .btn-delete {
+      background: none;
+      border: 1px solid var(--muted);
+      border-radius: var(--radius-sm);
+      color: var(--text-dim);
+      font-size: .7rem;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .btn-delete:hover {
+      background: var(--danger);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--accent);
+      color: #fff;
+      font-size: .85rem;
+      font-weight: 600;
+      padding: 10px 22px;
+      border-radius: 99px;
+      box-shadow: 0 6px 24px rgba(91,138,240,.35);
+      transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── Barre de recherche ── */
+    .search-wrap {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .search-wrap .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: .95rem;
+      pointer-events: none;
+    }
+    #search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: .85rem;
+      padding: 10px 36px 10px 36px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    #search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    #search-input::placeholder { color: var(--text-dim); }
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: none;
+      transition: color .15s;
+    }
+    .search-clear:hover { color: var(--text); }
+    .search-clear.visible { display: block; }
+
+    /* ── Onglets Frigo / Placard ── */
+    .location-tabs {
+      display: flex;
+      gap: 0;
+      margin: 20px 0 0;
+      border-bottom: 2px solid var(--border);
+    }
+    .loc-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      padding: 10px 20px;
+      color: var(--text-dim);
+      font-family: var(--font-head);
+      font-weight: 600;
+      font-size: .88rem;
+      cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .loc-tab:hover { color: var(--text); }
+    .loc-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .loc-tab .badge {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      font-family: var(--font-mono);
+      font-size: .65rem;
+      padding: 1px 7px;
+      margin-left: 6px;
+      color: var(--text-dim);
+      vertical-align: middle;
+    }
+    .loc-tab.active .badge { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); }
+
+    /* Tag lieu sur les cartes */
+    .tag.loc-fridge { background: var(--loc-fridge); color: var(--accent); border-color: var(--loc-fridge-border); }
+    .tag.loc-pantry  { background: var(--loc-pantry);  color: var(--loc-pantry-text); border-color: var(--loc-pantry-border); }
+
+    /* Highlight de recherche */
+    mark {
+      background: rgba(91,138,240,.3);
+      color: var(--text);
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .product-card { grid-template-columns: 1fr; }
+      .product-controls { flex-direction: row; justify-content: space-between; align-items: center; }
+    }
+  </style>
+
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+
+<header>
+  <span class="icon">🧊</span>
+  <h1>Mon <span>Frigo</span> & Placard</h1>
+  <span id="item-count">0 produit</span>
+</header>
+
+<main>
+
+  <!-- ===== ONGLETS LIEU ===== -->
+
+  <div class="location-tabs">
+    <button class="loc-tab active" data-loc="fridge">🧊 Frigo <span class="badge" id="badge-fridge">0</span></button>
+    <button class="loc-tab" data-loc="pantry">🗄️ Placard <span class="badge" id="badge-pantry">0</span></button>
+  </div>
+
+  <!-- ===== FORMULAIRE D'AJOUT ===== -->
+
+  <div class="form-card">
+    <h2>+ Ajouter un produit</h2>
+    <div class="form-grid">
+      <!-- Nom -->
+      <input type="text" id="input-name" placeholder="Nom du produit" autocomplete="off" />
+      <!-- Quantité -->
+      <input type="number" id="input-qty" placeholder="Quantité" min="1" value="1" />
+      <!-- Date de péremption -->
+      <input type="date" id="input-date" />
+      <!-- Lieu de stockage -->
+      <select id="input-location">
+        <option value="fridge">🧊 Frigo</option>
+        <option value="pantry">🗄️ Placard</option>
+      </select>
+      <!-- Catégorie (contenu mis à jour dynamiquement par JS) -->
+      <select id="input-category">
+        <option value="" disabled selected>Catégorie…</option>
+      </select>
+      <!-- Bouton -->
+      <div class="form-actions">
+        <button class="btn-add" id="btn-add">Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== BARRE DE RECHERCHE ===== -->
+
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="search-input" placeholder="Rechercher un produit…" autocomplete="off" />
+    <button class="search-clear" id="search-clear" title="Effacer">✕</button>
+  </div>
+
+  <!-- ===== FILTRES ===== -->
+
+  <div class="filters">
+    <label>Filtrer :</label>
+    <button class="filter-btn active" data-filter="all">Tous</button>
+    <button class="filter-btn" data-filter="expired">⛔ Périmés</button>
+    <button class="filter-btn" data-filter="soon">⚠️ Bientôt</button>
+    <button class="filter-btn" data-filter="ok">✅ OK</button>
+  </div>
+
+  <!-- ===== LISTE DES PRODUITS ===== -->
+
+  <div id="product-list"></div>
+
+</main>
+
+<!-- Toast de confirmation -->
+
+<div id="toast"></div>
+
+<!-- ===== JAVASCRIPT ===== -->
+
+<script>
+  // ─────────────────────────────────────────────
+  // Clé localStorage
+  // ─────────────────────────────────────────────
+  const STORAGE_KEY = 'frigo_inventory_v2';
+
+  // ─────────────────────────────────────────────
+  // Catégories par lieu de stockage
+  // ─────────────────────────────────────────────
+  const CATEGORIES = {
+    fridge: [
+      { value: 'viande',   label: '🥩 Viande' },
+      { value: 'poisson',  label: '🐟 Poisson' },
+      { value: 'legumes',  label: '🥦 Légumes' },
+      { value: 'fruits',   label: '🍎 Fruits' },
+      { value: 'laitier',  label: '🧀 Produits laitiers' },
+      { value: 'boissons', label: '🥤 Boissons' },
+      { value: 'plats',    label: '🍱 Plats préparés' },
+      { value: 'sauces',   label: '🫙 Sauces & condiments' },
+      { value: 'autre_f',  label: '📦 Autre' },
+    ],
+    pantry: [
+      { value: 'cereales',  label: '🌾 Céréales & féculents' },
+      { value: 'legumes_s', label: '🥫 Légumes en conserve' },
+      { value: 'legumineuses', label: '🫘 Légumineuses' },
+      { value: 'farine',    label: '🥣 Farines & sucres' },
+      { value: 'huiles',    label: '🫒 Huiles & vinaigres' },
+      { value: 'epices',    label: '🌶️ Épices & herbes' },
+      { value: 'biscuits',  label: '🍪 Biscuits & snacks' },
+      { value: 'boites',    label: '🥡 Plats en conserve' },
+      { value: 'pates',     label: '🍝 Pâtes & riz' },
+      { value: 'confiture', label: '🍯 Confitures & miels' },
+      { value: 'cafe_the',  label: '☕ Café, thé & infusions' },
+      { value: 'autre_p',   label: '📦 Autre' },
+    ],
+  };
+
+  // Labels affichés sur les cartes (fusion des deux listes)
+  const CATEGORY_LABELS = {};
+  [...CATEGORIES.fridge, ...CATEGORIES.pantry].forEach(c => {
+    CATEGORY_LABELS[c.value] = c.label;
+  });
+
+  // ─────────────────────────────────────────────
+  // État global
+  // ─────────────────────────────────────────────
+  let products    = [];
+  let activeFilter = 'all';
+  let activeLocation = 'fridge'; // 'fridge' | 'pantry'
+  let searchQuery  = '';
+
+  // ─────────────────────────────────────────────
+  // Persistance localStorage
+  // ─────────────────────────────────────────────
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+  }
+
+  function load() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    products = raw ? JSON.parse(raw) : [];
+    // Migration v1 → v2 : assigner 'fridge' aux anciens produits sans lieu
+    products.forEach(p => { if (!p.location) p.location = 'fridge'; });
+  }
+
+  // ─────────────────────────────────────────────
+  // Utilitaires de date
+  // ─────────────────────────────────────────────
+  function daysUntil(dateStr) {
+    if (!dateStr) return Infinity;
+    const now  = new Date(); now.setHours(0,0,0,0);
+    const then = new Date(dateStr); then.setHours(0,0,0,0);
+    return Math.round((then - now) / 86400000);
+  }
+
+  function getStatus(p) {
+    if (!p.date) return '';
+    const d = daysUntil(p.date);
+    if (d < 0)  return 'expired';
+    if (d <= 3) return 'soon';
+    return 'ok';
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '—';
+    const [y, m, d] = dateStr.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function statusLabel(status, dateStr) {
+    const d = daysUntil(dateStr);
+    if (status === 'expired') return `Périmé (il y a ${Math.abs(d)} j)`;
+    if (status === 'soon')    return d === 0 ? "Périme aujourd'hui !" : `Expire dans ${d} j`;
+    return '';
+  }
+
+  // ─────────────────────────────────────────────
+  // Tri : périmés → bientôt → ok → sans date
+  // ─────────────────────────────────────────────
+  function sortProducts(list) {
+    const priority = { expired: 0, soon: 1, ok: 2, '': 3 };
+    return [...list].sort((a, b) => {
+      const pa = priority[getStatus(a)];
+      const pb = priority[getStatus(b)];
+      if (pa !== pb) return pa - pb;
+      return daysUntil(a.date) - daysUntil(b.date);
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // Filtrage (lieu + statut + recherche)
+  // ─────────────────────────────────────────────
+  function applyFilters(list) {
+    let out = list.filter(p => (p.location || 'fridge') === activeLocation);
+    if (activeFilter !== 'all') out = out.filter(p => getStatus(p) === activeFilter);
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      out = out.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        (CATEGORY_LABELS[p.category] || '').toLowerCase().includes(q)
+      );
+    }
+    return out;
+  }
+
+  // ─────────────────────────────────────────────
+  // Highlight du terme recherché dans le texte
+  // ─────────────────────────────────────────────
+  function highlight(text) {
+    if (!searchQuery) return escHtml(text);
+    const q = escHtml(searchQuery);
+    const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+    return escHtml(text).replace(re, '<mark>$1</mark>');
+  }
+
+  // ─────────────────────────────────────────────
+  // Mise à jour des badges d'onglets
+  // ─────────────────────────────────────────────
+  function updateBadges() {
+    document.getElementById('badge-fridge').textContent =
+      products.filter(p => (p.location || 'fridge') === 'fridge').length;
+    document.getElementById('badge-pantry').textContent =
+      products.filter(p => p.location === 'pantry').length;
+  }
+
+  // ─────────────────────────────────────────────
+  // Peuplement dynamique du select catégorie
+  // ─────────────────────────────────────────────
+  function populateCategorySelect(loc) {
+    const sel = document.getElementById('input-category');
+    sel.innerHTML = '<option value="" disabled selected>Catégorie…</option>';
+    CATEGORIES[loc].forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.value;
+      opt.textContent = c.label;
+      sel.appendChild(opt);
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // Rendu HTML
+  // ─────────────────────────────────────────────
+  function render() {
+    const container = document.getElementById('product-list');
+    const countEl   = document.getElementById('item-count');
+
+    const n = products.length;
+    countEl.textContent = n === 0 ? '0 produit' : n === 1 ? '1 produit' : `${n} produits`;
+
+    updateBadges();
+
+    const visible = applyFilters(sortProducts(products));
+
+    if (visible.length === 0) {
+      const isSearch = !!searchQuery;
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="emoji">${isSearch ? '🔍' : activeFilter !== 'all' ? '✨' : activeLocation === 'pantry' ? '🗄️' : '🫙'}</div>
+          <p>${
+            isSearch
+              ? `Aucun résultat pour "<strong>${escHtml(searchQuery)}</strong>"`
+              : activeFilter !== 'all'
+                ? 'Aucun produit dans cette catégorie.'
+                : activeLocation === 'pantry'
+                  ? 'Votre placard est vide.<br>Ajoutez votre premier produit !'
+                  : 'Votre frigo est vide.<br>Ajoutez votre premier produit !'
+          }</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = visible.map(p => {
+      const status   = getStatus(p);
+      const label    = statusLabel(status, p.date);
+      const catLabel = CATEGORY_LABELS[p.category] || p.category || '—';
+      const locClass = (p.location === 'pantry') ? 'loc-pantry' : 'loc-fridge';
+      const locLabel = (p.location === 'pantry') ? '🗄️ Placard' : '🧊 Frigo';
+
+      return `
+        <div class="product-card ${status}" data-id="${p.id}">
+          <div class="product-info">
+            <div class="product-name">${highlight(p.name)}</div>
+            <div class="product-meta">
+              <span class="tag ${locClass}">${locLabel}</span>
+              <span class="tag category">${catLabel}</span>
+              <span class="tag exp-badge">📅 ${formatDate(p.date)}</span>
+              ${label ? `<span class="status-label">${label}</span>` : ''}
+            </div>
+          </div>
+          <div class="product-controls">
+            <div class="qty-controls">
+              <button class="qty-btn" data-action="dec" data-id="${p.id}" title="Diminuer">−</button>
+              <span class="qty-value">${p.qty}</span>
+              <button class="qty-btn" data-action="inc" data-id="${p.id}" title="Augmenter">+</button>
+            </div>
+            <button class="btn-delete" data-action="del" data-id="${p.id}" title="Supprimer">🗑 Supprimer</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  // ─────────────────────────────────────────────
+  // Toast notification
+  // ─────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  // ─────────────────────────────────────────────
+  // Ajout d'un produit
+  // ─────────────────────────────────────────────
+  function addProduct() {
+    const name     = document.getElementById('input-name').value.trim();
+    const qty      = parseInt(document.getElementById('input-qty').value, 10);
+    const date     = document.getElementById('input-date').value;
+    const category = document.getElementById('input-category').value;
+    const location = document.getElementById('input-location').value;
+
+    if (!name) {
+      document.getElementById('input-name').focus();
+      showToast('⚠️ Donnez un nom au produit !');
+      return;
+    }
+    if (!qty || qty < 1) {
+      document.getElementById('input-qty').focus();
+      showToast('⚠️ Quantité invalide.');
+      return;
+    }
+
+    const product = { id: Date.now().toString(), name, qty, date, category, location };
+    products.push(product);
+    save();
+
+    // Basculer sur l'onglet du lieu choisi pour voir l'ajout
+    if (activeLocation !== location) switchLocation(location);
+    else render();
+
+    showToast(`✅ "${name}" ajouté !`);
+
+    document.getElementById('input-name').value     = '';
+    document.getElementById('input-qty').value      = '1';
+    document.getElementById('input-date').value     = '';
+    document.getElementById('input-category').value = '';
+    document.getElementById('input-name').focus();
+  }
+
+  // ─────────────────────────────────────────────
+  // Basculement d'onglet lieu
+  // ─────────────────────────────────────────────
+  function switchLocation(loc) {
+    activeLocation = loc;
+    // Mettre à jour les onglets
+    document.querySelectorAll('.loc-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.loc === loc);
+    });
+    // Synchro du select du formulaire
+    document.getElementById('input-location').value = loc;
+    populateCategorySelect(loc);
+    render();
+  }
+
+  // ─────────────────────────────────────────────
+  // Délégation événements : +/−/supprimer
+  // ─────────────────────────────────────────────
+  document.getElementById('product-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+
+    const { action, id } = btn.dataset;
+    const idx = products.findIndex(p => p.id === id);
+    if (idx === -1) return;
+
+    if (action === 'inc') {
+      products[idx].qty++;
+      save(); render();
+    } else if (action === 'dec') {
+      if (products[idx].qty > 1) {
+        products[idx].qty--;
+        save(); render();
+      } else {
+        if (confirm(`"${products[idx].name}" : supprimer le produit (quantité = 0) ?`)) {
+          const name = products[idx].name;
+          products.splice(idx, 1);
+          save(); render();
+          showToast(`🗑 "${name}" supprimé.`);
+        }
+      }
+    } else if (action === 'del') {
+      const name = products[idx].name;
+      if (confirm(`Supprimer "${name}" ?`)) {
+        products.splice(idx, 1);
+        save(); render();
+        showToast(`🗑 "${name}" supprimé.`);
+      }
+    }
+  });
+
+  // ─────────────────────────────────────────────
+  // Bouton Ajouter + raccourci Entrée
+  // ─────────────────────────────────────────────
+  document.getElementById('btn-add').addEventListener('click', addProduct);
+  document.getElementById('input-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addProduct();
+  });
+
+  // ─────────────────────────────────────────────
+  // Onglets lieu
+  // ─────────────────────────────────────────────
+  document.querySelectorAll('.loc-tab').forEach(tab => {
+    tab.addEventListener('click', () => switchLocation(tab.dataset.loc));
+  });
+
+  // Quand on change le select lieu dans le formulaire, mettre à jour les catégories
+  document.getElementById('input-location').addEventListener('change', e => {
+    populateCategorySelect(e.target.value);
+  });
+
+  // ─────────────────────────────────────────────
+  // Filtres statut
+  // ─────────────────────────────────────────────
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.filter;
+      render();
+    });
+  });
+
+  // ─────────────────────────────────────────────
+  // Barre de recherche
+  // ─────────────────────────────────────────────
+  const searchInput = document.getElementById('search-input');
+  const searchClear = document.getElementById('search-clear');
+
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value.trim();
+    searchClear.classList.toggle('visible', searchQuery.length > 0);
+    render();
+  });
+
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchQuery = '';
+    searchClear.classList.remove('visible');
+    searchInput.focus();
+    render();
+  });
+
+  // ─────────────────────────────────────────────
+  // Init
+  // ─────────────────────────────────────────────
+  load();
+  populateCategorySelect('fridge');  // catégories initiales = frigo
+  render();
+
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('input-date').min = today;
+</script>
+
+</body>
+</html>
